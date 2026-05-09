@@ -1,0 +1,25 @@
+[project]
+name = "ascii-cartographer"
+version = "0.1.0"
+description = "Tiny NanoGPT that draws fixed-size ASCII roguelike maps from text descriptions"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+demo = ["gradio>=4.0"]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = [
+    "ascii_cartographer",
+    "ascii_cartographer.data",
+    "ascii_cartographer.data.mapgen",
+]
