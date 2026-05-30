@@ -156,9 +156,15 @@ def build_checkpoint(
     scaler: torch.amp.GradScaler | None,
     step: int,
     best_val: float,
+    tokenizer: CharTokenizer,
     hard: HardEvalResult | None,
 ) -> dict:
-    """Assemble the checkpoint dict."""
+    """Checkpoint dict with the full tokenizer vocab embedded.
+
+    A regenerated vocab can reorder ids and garble every decode, so a checkpoint
+    that depends on tokenizer.json surviving is unrecoverable once that file is
+    lost. Embedding the vocab makes the checkpoint self-contained.
+    """
     return {
         "config": config,
         "model": model.state_dict(),
@@ -166,6 +172,7 @@ def build_checkpoint(
         "scaler": scaler.state_dict() if scaler is not None and scaler.is_enabled() else None,
         "step": step,
         "best_val": best_val,
+        "vocab": tokenizer.to_dict(),
         "hard_eval": None
         if hard is None
         else {
@@ -320,7 +327,7 @@ def main() -> None:
                 best_val = val_loss
                 evals_since_best = 0
                 torch.save(
-                    build_checkpoint(config, model, optimizer, scaler, step, best_val, hard),
+                    build_checkpoint(config, model, optimizer, scaler, step, best_val, tokenizer, hard),
                     args.out,
                 )
                 marker = "  (best, saved)"
@@ -342,7 +349,7 @@ def main() -> None:
 
     if not len(val_data):
         torch.save(
-            build_checkpoint(config, model, optimizer, scaler, args.steps, best_val, None),
+            build_checkpoint(config, model, optimizer, scaler, args.steps, best_val, tokenizer, None),
             args.out,
         )
     print(f"best val loss {best_val:.4f}  checkpoint: {args.out}")

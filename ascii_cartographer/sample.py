@@ -24,14 +24,35 @@ def _validate_tokenizer_for_model(model: GPT, tokenizer: CharTokenizer) -> None:
 
 
 def load_model_and_tokenizer(
-    checkpoint_path: str, tokenizer_path: str, device: str
+    checkpoint_path: str, tokenizer_path: str | None, device: str
 ) -> tuple[GPT, CharTokenizer]:
-    """Load a model and the tokenizer it was trained with."""
+    """Load a model plus its tokenizer, preferring the vocab embedded in the checkpoint.
+
+    A tokenizer file, if given, must match the embedded vocab exactly: same-size
+    vocabs with different id ordering decode to garbage.
+    """
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
     model = GPT(ckpt["config"]).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
-    tokenizer = CharTokenizer.load(tokenizer_path)
+
+    embedded = ckpt.get("vocab")
+    tokenizer = CharTokenizer.from_dict(embedded) if embedded is not None else None
+    if tokenizer_path is not None:
+        file_tokenizer = CharTokenizer.load(tokenizer_path)
+        if tokenizer is not None and file_tokenizer.to_dict() != tokenizer.to_dict():
+            raise ValueError(
+                f"tokenizer file {tokenizer_path} does not match the vocab embedded in "
+                f"{checkpoint_path} (same-size vocabs can still disagree on id ordering). "
+                "Drop --tokenizer to use the checkpoint's embedded vocab, or pass the "
+                "tokenizer.json saved alongside this checkpoint."
+            )
+        tokenizer = tokenizer or file_tokenizer
+    if tokenizer is None:
+        raise ValueError(
+            f"checkpoint {checkpoint_path} predates embedded vocabs and no --tokenizer "
+            "was given; pass the tokenizer.json this checkpoint was trained with."
+        )
     _validate_tokenizer_for_model(model, tokenizer)
     return model, tokenizer
 
@@ -95,7 +116,8 @@ def main() -> None:
     parser.add_argument("description", help="e.g. 'a small castle ruin hidden in a dense forest'")
     parser.add_argument("--checkpoint", default="checkpoints/model.pt")
     parser.add_argument(
-        "--tokenizer", default="data/tokenizer.json",
+        "--tokenizer", default=None,
+        help="tokenizer.json path (optional: checkpoints embed their vocab)",
     )
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--retries", type=int, default=1, help="resample until valid, up to N tries")
