@@ -60,8 +60,10 @@ def split_corpus(
     n_val = max(1, int(len(texts) * val_frac)) if val_frac > 0 else 0
     train: list[str] = []
     val: list[str] = []
-    for group in shuffled:
-        (val if len(val) < n_val else train).extend(group)
+    for i, group in enumerate(shuffled):
+        # the last group always trains, so train is never empty
+        hold_out = len(val) < n_val and i < len(shuffled) - 1
+        (val if hold_out else train).extend(group)
     return train, val
 
 
