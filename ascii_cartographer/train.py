@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import time
 from dataclasses import dataclass
@@ -38,14 +39,30 @@ def load_corpus_records(corpus_path: str) -> list[str]:
     return texts
 
 
+def _split_key(text: str) -> str:
+    """Same key for a map and its mirror image (--flip-augment writes both)."""
+    try:
+        _, grid, _ = parse_training_string(text)
+    except ValueError:
+        return text
+    return min("\n".join(grid), "\n".join(row[::-1] for row in grid))
+
+
 def split_corpus(
     texts: list[str], val_frac: float, seed: int
 ) -> tuple[list[str], list[str]]:
-    """Seeded shuffle, split by whole example."""
-    shuffled = list(texts)
+    """Seeded shuffle, split by map so mirrored copies never straddle the split."""
+    groups: dict[str, list[str]] = {}
+    for text in texts:
+        groups.setdefault(_split_key(text), []).append(text)
+    shuffled = list(groups.values())
     random.Random(seed).shuffle(shuffled)
-    n_val = max(1, int(len(shuffled) * val_frac)) if val_frac > 0 else 0
-    return shuffled[n_val:], shuffled[:n_val]
+    n_val = max(1, int(len(texts) * val_frac)) if val_frac > 0 else 0
+    train: list[str] = []
+    val: list[str] = []
+    for group in shuffled:
+        (val if len(val) < n_val else train).extend(group)
+    return train, val
 
 
 def encode_examples(texts: list[str], tokenizer: CharTokenizer) -> list[torch.Tensor]:
@@ -232,6 +249,7 @@ def main() -> None:
     parser.add_argument("--dropout", type=float, default=0.1)
     args = parser.parse_args()
 
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     device = autodetect_device()
     torch.manual_seed(args.seed)
     use_amp = device == "cuda"
