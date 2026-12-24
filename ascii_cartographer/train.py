@@ -276,6 +276,11 @@ def main() -> None:
 
     if args.resume:
         ckpt = torch.load(args.resume, map_location=device, weights_only=False)
+        if "vocab" in ckpt and ckpt["vocab"] != tokenizer.to_dict():
+            raise SystemExit(
+                f"tokenizer {args.tokenizer} differs from the one saved in {args.resume}; "
+                "pass the original tokenizer, or start a new run without --resume"
+            )
         config = ckpt["config"]
         model = GPT(config).to(device)
         model.load_state_dict(ckpt["model"])
