@@ -13,7 +13,14 @@ import sys
 from collections import deque
 from dataclasses import dataclass
 
-from ascii_cartographer.glyphs import ALL_GLYPHS, FLOOR_CLASS, GRID_H, GRID_W, SINGLETON_GLYPHS
+from ascii_cartographer.glyphs import (
+    ALL_GLYPHS,
+    FLOOR_CLASS,
+    GLYPH_NAMES,
+    GRID_H,
+    GRID_W,
+    SINGLETON_GLYPHS,
+)
 
 
 @dataclass
@@ -123,7 +130,7 @@ def check_connectivity(grid: list[str]) -> list[str]:
 
 
 def check_legend(grid: list[str], legend_pairs: dict[str, str]) -> list[str]:
-    """Legend must list exactly the glyphs present in the grid, no more, no less."""
+    """Legend must list exactly the glyphs present in the grid, correctly named."""
     present = {ch for row in grid for ch in row}
     legend_glyphs = set(legend_pairs)
     errors = []
@@ -133,6 +140,13 @@ def check_legend(grid: list[str], legend_pairs: dict[str, str]) -> list[str]:
         errors.append(f"legend: missing entries for glyphs {sorted(missing)!r}")
     if extra:
         errors.append(f"legend: entries for glyphs not in grid {sorted(extra)!r}")
+    wrong = {
+        glyph: legend_pairs[glyph]
+        for glyph in sorted(present & legend_glyphs)
+        if glyph in GLYPH_NAMES and legend_pairs[glyph] != GLYPH_NAMES[glyph]
+    }
+    if wrong:
+        errors.append(f"legend: wrong names {wrong!r}")
     return errors
 
 

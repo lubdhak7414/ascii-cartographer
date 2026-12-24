@@ -123,3 +123,8 @@ def test_validate_corpus_file_flags_bad_records(tmp_path):
     errors = validate_corpus_file(str(corpus_path))
     assert any("unknown glyphs" in e for e in errors)
     assert len(errors) == 1  # only the second record is bad
+
+
+def test_legend_with_wrong_name_is_rejected():
+    result = validate_grid(["#" * GRID_W] * GRID_H, legend_pairs={"#": "door"})
+    assert not result.well_formed

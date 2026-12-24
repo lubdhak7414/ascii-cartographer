@@ -130,19 +130,25 @@ def _collect_rooms(node: BSPNode, rooms: list[Rect]) -> None:
 
 
 def _drop_doors(grid: list[list[str]], rooms: list[Rect]) -> int:
-    """Wherever a corridor tile touches a room's wall ring, turn that wall cell into a
-    door. Returns the number of doors placed."""
+    """Wherever a corridor crosses a room's wall ring (wall on both sides of the
+    cell), turn that cell into a door. A corridor running along the wall gets none.
+    Returns the number of doors placed."""
     door_count = 0
     for room in rooms:
+        # (x, y, dx, dy): a ring cell and the direction its wall runs; no corners
         ring = []
-        for x in range(room.x - 1, room.x + room.w + 1):
-            ring.append((x, room.y - 1))
-            ring.append((x, room.y + room.h))
-        for y in range(room.y - 1, room.y + room.h + 1):
-            ring.append((room.x - 1, y))
-            ring.append((room.x + room.w, y))
-        for x, y in ring:
-            if 0 <= y < len(grid) and 0 <= x < len(grid[0]) and grid[y][x] == FLOOR:
+        for x in range(room.x, room.x + room.w):
+            ring.append((x, room.y - 1, 1, 0))
+            ring.append((x, room.y + room.h, 1, 0))
+        for y in range(room.y, room.y + room.h):
+            ring.append((room.x - 1, y, 0, 1))
+            ring.append((room.x + room.w, y, 0, 1))
+        for x, y, dx, dy in ring:
+            if (
+                grid[y][x] == FLOOR
+                and grid[y - dy][x - dx] == WALL
+                and grid[y + dy][x + dx] == WALL
+            ):
                 grid[y][x] = DOOR
                 door_count += 1
     return door_count
