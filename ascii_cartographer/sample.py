@@ -68,7 +68,8 @@ def sample_map(
 ) -> tuple[GeneratedMap | None, ValidationResult, str]:
     """One map for description; returns (map or None, ValidationResult, raw text)."""
     _validate_tokenizer_for_model(model, tokenizer)
-    prefix = f"<|prompt|> {description} <|map|>"
+    # the corpus is lowercase, so capitals are not in the vocab
+    prefix = f"<|prompt|> {description.lower()} <|map|>"
     idx = torch.tensor([tokenizer.encode(prefix)], device=device)
     eos_id = tokenizer.token_to_id("<|end|>")
     out = model.generate(

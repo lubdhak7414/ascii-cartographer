@@ -118,3 +118,25 @@ def test_composite_dungeon_water_feature_matches_grid():
         assert water_in_grid == m.features["has_water"]
         found_water_map = found_water_map or water_in_grid
     assert found_water_map, "expected at least one seed to produce a flooded room"
+
+
+def test_ruin_in_forest_always_has_a_doorway():
+    for seed in range(500):
+        rows = composites.ruin_in_forest(seed).grid
+        assert any("+" in row for row in rows), seed
+
+
+def test_flooded_dungeon_always_has_water():
+    for seed in range(500):
+        assert composites.dungeon_with_water(seed).features["flooded_tiles"] > 0, seed
+
+
+def test_bsp_doors_sit_in_a_wall():
+    for seed in range(500):
+        rows = bsp.generate(seed).grid
+        for y in range(1, GRID_H - 1):
+            for x in range(1, GRID_W - 1):
+                if rows[y][x] == "+":
+                    across = rows[y][x - 1] == rows[y][x + 1] == "#"
+                    down = rows[y - 1][x] == rows[y + 1][x] == "#"
+                    assert across or down, (seed, x, y)

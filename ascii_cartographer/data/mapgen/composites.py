@@ -94,12 +94,39 @@ def _bfs_distances(grid: list[str], start: tuple[int, int]) -> dict[tuple[int, i
     return dist
 
 
+def _carve_path_to_main_area(
+    grid: list[list[str]], start: tuple[int, int], ruin: set[tuple[int, int]]
+) -> None:
+    """Turn the shortest route from `start` to the largest open area outside `ruin`
+    into floor, so a doorway facing trees does not leave the ruin cut off."""
+    outside = [c for c in _floor_components(grid) if not c & ruin]
+    if not outside:
+        return
+    main = max(outside, key=len)
+    previous: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
+    queue = deque([start])
+    while queue:
+        cell = queue.popleft()
+        if cell in main:
+            while cell is not None:
+                if grid[cell[1]][cell[0]] not in FLOOR_CLASS:
+                    grid[cell[1]][cell[0]] = FLOOR
+                cell = previous[cell]
+            return
+        x, y = cell
+        for nxt in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nxt[0] < GRID_W and 0 <= nxt[1] < GRID_H and nxt not in ruin and nxt not in previous:
+                previous[nxt] = cell
+                queue.append(nxt)
+
+
 def ruin_in_forest(seed: int) -> GeneratedMap:
     """A small walled ruin room dropped into a forest-biome overworld patch.
 
     The ruin's floor connects to the surrounding grass through a single doorway gap in
-    its wall ring. `_keep_largest_floor_component` cleans up the rare case where the
-    new wall ring happens to sever the forest's grass path.
+    its wall ring, with a path cleared through the trees if needed.
+    `_keep_largest_floor_component` cleans up the rare case where the new wall ring
+    happens to sever the forest's grass path.
     """
     rng = random.Random(seed)
     base = overworld.generate(seed, biome="forest")
@@ -128,6 +155,14 @@ def ruin_in_forest(seed: int) -> GeneratedMap:
         gap_y = rng.randint(room_y, room_y + room_h - 1)
         gap_x = room_x - 1 if side == "left" else room_x + room_w
     grid[gap_y][gap_x] = DOOR
+
+    step_x, step_y = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}[side]
+    ruin = {
+        (x, y)
+        for x in range(room_x - 1, room_x + room_w + 1)
+        for y in range(room_y - 1, room_y + room_h + 1)
+    }
+    _carve_path_to_main_area(grid, (gap_x + step_x, gap_y + step_y), ruin)
 
     _keep_largest_floor_component(grid, fallback_glyph=TREE)
 
@@ -173,8 +208,10 @@ def dungeon_with_water(seed: int) -> GeneratedMap:
 
     floor_cells = [(x, y) for y in range(GRID_H) for x in range(GRID_W) if grid[y][x] == FLOOR]
     flooded = 0
-    if floor_cells:
-        cx, cy = rng.choice(floor_cells)
+    # only even-parity cells flood, so centre the pool on one to guarantee water
+    centres = [(x, y) for x, y in floor_cells if (x + y) % 2 == 0]
+    if centres:
+        cx, cy = rng.choice(centres)
         pool_w = rng.randint(2, 3)
         pool_h = rng.randint(2, 3)
         for y in range(max(1, cy - pool_h // 2), min(GRID_H - 1, cy + pool_h // 2 + 1)):
